@@ -1,0 +1,90 @@
+2026-06-27 10:26:46,215 - __main__ - INFO - ================================================================================
+2026-06-27 10:26:46,215 - __main__ - INFO - Starting membership application pipeline
+2026-06-27 10:26:46,215 - __main__ - INFO - ================================================================================
+2026-06-27 10:26:46,216 - __main__ - INFO - Found 1 CSV file(s) to process
+2026-06-27 10:26:46,216 - __main__ - INFO - Processing file: sample_data.csv
+2026-06-27 10:26:46,217 - __main__ - INFO -   Loaded 15 rows
+2026-06-27 10:26:46,219 - __main__ - WARNING -   Found 1 row(s) with missing name - marked as unsuccessful
+2026-06-27 10:26:46,220 - __main__ - INFO -   Processing 14 application(s) with valid names
+2026-06-27 10:26:46,234 - __main__ - INFO -   Successful: 8, Unsuccessful: 6
+2026-06-27 10:26:46,234 - __main__ - INFO -   Archived to: sample_data_20260627_102646.csv
+2026-06-27 10:26:46,235 - __main__ - INFO - Wrote 8 successful application(s) to successful_20260627_1026.csv
+2026-06-27 10:26:46,237 - __main__ - INFO - Wrote 15 unsuccessful application(s) to unsuccessful_20260627_1026.csv
+2026-06-27 10:26:46,237 - __main__ - INFO - ================================================================================
+2026-06-27 10:26:46,237 - __main__ - INFO - Pipeline execution summary:
+2026-06-27 10:26:46,237 - __main__ - INFO -   Files processed: 1
+2026-06-27 10:26:46,237 - __main__ - INFO -   Total rows: 15
+2026-06-27 10:26:46,237 - __main__ - INFO -   Rows without name: 1
+2026-06-27 10:26:46,238 - __main__ - INFO -   Successful applications: 8
+2026-06-27 10:26:46,238 - __main__ - INFO -   Unsuccessful applications: 9
+2026-06-27 10:26:46,238 - __main__ - INFO - Pipeline completed successfully
+2026-06-27 10:26:46,238 - __main__ - INFO - ================================================================================
+2026-06-27 10:28:25,912 - __main__ - INFO - ================================================================================
+2026-06-27 10:28:25,913 - __main__ - INFO - Starting membership application pipeline
+2026-06-27 10:28:25,913 - __main__ - INFO - ================================================================================
+2026-06-27 10:28:25,913 - __main__ - INFO - Found 1 CSV file(s) to process
+2026-06-27 10:28:25,913 - __main__ - INFO - Processing file: sample_data.csv
+2026-06-27 10:28:25,913 - __main__ - INFO -   Loaded 15 rows
+2026-06-27 10:28:25,914 - __main__ - WARNING -   Found 1 row(s) with missing name - marked as unsuccessful
+2026-06-27 10:28:25,914 - __main__ - INFO -   Processing 14 application(s) with valid names
+2026-06-27 10:28:25,923 - __main__ - INFO -   Successful: 8, Unsuccessful: 6
+2026-06-27 10:28:25,923 - __main__ - INFO -   Archived to: sample_data_20260627_102825.csv
+2026-06-27 10:28:25,924 - __main__ - INFO - Wrote 8 successful application(s) to successful_20260627_1028.csv
+2026-06-27 10:28:25,925 - __main__ - INFO - Wrote 14 unsuccessful application(s) to unsuccessful_20260627_1028.csv
+2026-06-27 10:28:25,925 - __main__ - INFO - ================================================================================
+2026-06-27 10:28:25,925 - __main__ - INFO - Pipeline execution summary:
+2026-06-27 10:28:25,925 - __main__ - INFO -   Files processed: 1
+2026-06-27 10:28:25,925 - __main__ - INFO -   Total rows: 15
+2026-06-27 10:28:25,925 - __main__ - INFO -   Rows without name: 1
+2026-06-27 10:28:25,925 - __main__ - INFO -   Successful applications: 8
+2026-06-27 10:28:25,925 - __main__ - INFO -   Unsuccessful applications: 8
+2026-06-27 10:28:25,925 - __main__ - INFO - Pipeline completed successfully
+2026-06-27 10:28:25,925 - __main__ - INFO - ================================================================================
+2026-06-27 10:29:40,171 - __main__ - INFO - ================================================================================
+2026-06-27 10:29:40,171 - __main__ - INFO - Starting membership application pipeline
+2026-06-27 10:29:40,171 - __main__ - INFO - ================================================================================
+2026-06-27 10:29:40,171 - __main__ - INFO - Found 1 CSV file(s) to process
+2026-06-27 10:29:40,171 - __main__ - INFO - Processing file: sample_data.csv
+2026-06-27 10:29:40,172 - __main__ - INFO -   Loaded 15 rows
+2026-06-27 10:29:40,173 - __main__ - WARNING -   Found 1 row(s) with missing name - marked as unsuccessful
+2026-06-27 10:29:40,173 - __main__ - INFO -   Processing 14 application(s) with valid names
+2026-06-27 10:29:40,182 - __main__ - INFO -   Successful: 8, Unsuccessful: 6
+2026-06-27 10:29:40,182 - __main__ - INFO -   Archived to: sample_data_20260627_102940.csv
+2026-06-27 10:29:40,182 - __main__ - INFO - Wrote 8 successful application(s) to successful_20260627_1029.csv
+2026-06-27 10:29:40,183 - __main__ - INFO - Wrote 7 unsuccessful application(s) to unsuccessful_20260627_1029.csv
+2026-06-27 10:29:40,183 - __main__ - INFO - ================================================================================
+2026-06-27 10:29:40,183 - __main__ - INFO - Pipeline execution summary:
+2026-06-27 10:29:40,183 - __main__ - INFO -   Files processed: 1
+2026-06-27 10:29:40,183 - __main__ - INFO -   Total rows: 15
+2026-06-27 10:29:40,183 - __main__ - INFO -   Rows without name: 1
+2026-06-27 10:29:40,183 - __main__ - INFO -   Successful applications: 8
+2026-06-27 10:29:40,183 - __main__ - INFO -   Unsuccessful applications: 1
+2026-06-27 10:29:40,183 - __main__ - INFO - Pipeline completed successfully
+2026-06-27 10:29:40,183 - __main__ - INFO - ================================================================================
+2026-06-27 10:38:37,312 - __main__ - INFO - ================================================================================
+2026-06-27 10:38:37,312 - __main__ - INFO - Starting membership application pipeline
+2026-06-27 10:38:37,312 - __main__ - INFO - ================================================================================
+2026-06-27 10:38:37,312 - __main__ - INFO - Found 2 CSV file(s) to process
+2026-06-27 10:38:37,312 - __main__ - INFO - Processing file: applications_dataset_1.csv
+2026-06-27 10:38:37,314 - __main__ - INFO -   Loaded 1999 rows
+2026-06-27 10:38:37,314 - __main__ - INFO -   Renamed column: mobile_no -> mobile
+2026-06-27 10:38:37,315 - __main__ - INFO -   Processing 1999 application(s) with valid names
+2026-06-27 10:38:38,315 - __main__ - INFO -   Successful: 0, Unsuccessful: 1999
+2026-06-27 10:38:38,315 - __main__ - INFO -   Archived to: applications_dataset_1_20260627_103838.csv
+2026-06-27 10:38:38,316 - __main__ - INFO - Processing file: applications_dataset_2.csv
+2026-06-27 10:38:38,318 - __main__ - INFO -   Loaded 3000 rows
+2026-06-27 10:38:38,318 - __main__ - INFO -   Renamed column: mobile_no -> mobile
+2026-06-27 10:38:38,319 - __main__ - INFO -   Processing 3000 application(s) with valid names
+2026-06-27 10:38:39,847 - __main__ - INFO -   Successful: 0, Unsuccessful: 3000
+2026-06-27 10:38:39,848 - __main__ - INFO -   Archived to: applications_dataset_2_20260627_103839.csv
+2026-06-27 10:38:39,848 - __main__ - INFO - Wrote 0 successful application(s) to successful_20260627_1038.csv
+2026-06-27 10:38:39,856 - __main__ - INFO - Wrote 4999 unsuccessful application(s) to unsuccessful_20260627_1038.csv
+2026-06-27 10:38:39,856 - __main__ - INFO - ================================================================================
+2026-06-27 10:38:39,856 - __main__ - INFO - Pipeline execution summary:
+2026-06-27 10:38:39,856 - __main__ - INFO -   Files processed: 2
+2026-06-27 10:38:39,856 - __main__ - INFO -   Total rows: 4999
+2026-06-27 10:38:39,856 - __main__ - INFO -   Rows without name: 0
+2026-06-27 10:38:39,856 - __main__ - INFO -   Successful applications: 0
+2026-06-27 10:38:39,856 - __main__ - INFO -   Unsuccessful applications: 1999
+2026-06-27 10:38:39,856 - __main__ - INFO - Pipeline completed successfully
+2026-06-27 10:38:39,856 - __main__ - INFO - ================================================================================

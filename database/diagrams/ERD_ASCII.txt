@@ -1,0 +1,139 @@
+===================================================================================
+                    E-COMMERCE DATABASE SCHEMA
+                    Entity-Relationship Diagram
+===================================================================================
+
+┌─────────────────────────┐
+│       MEMBERS           │
+├─────────────────────────┤
+│ ⚿ membership_id (PK)    │◄──────────┐
+│   first_name            │           │
+│   last_name             │           │ 1:N
+│   email (UK)            │           │ (member places)
+│   mobile                │           │
+│   date_of_birth         │           │
+│   created_at            │           │
+│   updated_at            │           │
+└─────────────────────────┘           │
+                                      │
+                                      │
+┌─────────────────────────┐           │
+│    MANUFACTURERS        │           │
+├─────────────────────────┤           │
+│ ⚿ manufacturer_id (PK)  │◄────┐     │
+│   manufacturer_name(UK) │     │     │
+│   created_at            │     │     │
+└─────────────────────────┘     │     │
+                                │     │
+                           1:N  │     │
+                    (manufactures)    │
+                                │     │
+┌─────────────────────────┐     │     │
+│         ITEMS           │     │     │
+├─────────────────────────┤     │     │
+│ ⚿ item_id (PK)          │     │     │
+│   item_name             │     │     │
+│ ◆ manufacturer_id (FK)  ├─────┘     │
+│   cost                  │           │
+│   weight_kg             │           │
+│   is_active             │           │
+│   created_at            │           │
+│   updated_at            │           │
+└────────────┬────────────┘           │
+             │                        │
+             │ 1:N                    │
+             │ (ordered in)           │
+             │                        │
+             └──────────────┐         │
+                            │         │
+┌─────────────────────────┐ │         │
+│     TRANSACTIONS        │ │         │
+├─────────────────────────┤ │         │
+│ ⚿ transaction_id (PK)   │ │         │
+│ ◆ membership_id (FK)    ├─┘         │
+│   transaction_date      ├───────────┘
+│   total_amount          │
+│   total_weight_kg       │
+│   total_items           │
+│   status                │
+│   created_at            │
+│   updated_at            │
+└────────────┬────────────┘
+             │
+             │ 1:N
+             │ (contains)
+             │
+             ▼
+┌─────────────────────────┐
+│   TRANSACTION_ITEMS     │
+├─────────────────────────┤
+│ ⚿ transaction_item_id PK│
+│ ◆ transaction_id (FK)   │
+│ ◆ item_id (FK)          │
+│   quantity              │
+│   unit_price            │
+│   total_price           │
+│   total_weight_kg       │
+│   created_at            │
+└─────────────────────────┘
+
+===================================================================================
+                            LEGEND
+===================================================================================
+⚿ = Primary Key
+◆ = Foreign Key
+UK = Unique Key
+1:N = One-to-Many Relationship
+PK = Primary Key
+FK = Foreign Key
+
+===================================================================================
+                         RELATIONSHIPS
+===================================================================================
+
+1. MEMBERS ──(1:N)──> TRANSACTIONS
+   - One member can place many transactions
+   - Foreign Key: transactions.membership_id → members.membership_id
+
+2. TRANSACTIONS ──(1:N)──> TRANSACTION_ITEMS
+   - One transaction contains many line items
+   - Foreign Key: transaction_items.transaction_id → transactions.transaction_id
+   - CASCADE DELETE: Deleting transaction removes all its items
+
+3. ITEMS ──(1:N)──> TRANSACTION_ITEMS
+   - One item can appear in many transactions
+   - Foreign Key: transaction_items.item_id → items.item_id
+
+4. MANUFACTURERS ──(1:N)──> ITEMS
+   - One manufacturer produces many items
+   - Foreign Key: items.manufacturer_id → manufacturers.manufacturer_id
+
+===================================================================================
+                        KEY DESIGN FEATURES
+===================================================================================
+
+✓ Third Normal Form (3NF) - Minimized redundancy
+✓ Referential Integrity - All foreign keys enforced
+✓ Historical Pricing - unit_price stored at transaction time
+✓ Denormalized Totals - Performance optimization for analytics
+✓ Flexible Status - Supports pending, completed, cancelled, refunded
+✓ Performance Indexes - All foreign keys and common queries indexed
+✓ Check Constraints - Enforces business rules (cost >= 0, quantity > 0)
+
+===================================================================================
+                       DATABASE STATISTICS
+===================================================================================
+
+Table                 | Columns | Indexes | Constraints
+----------------------|---------|---------|-------------
+members               |    8    |    3    |    2
+manufacturers         |    2    |    2    |    1
+items                 |    8    |    5    |    3
+transactions          |    9    |    5    |    3
+transaction_items     |    8    |    4    |    4
+
+Total Tables: 5
+Total Relationships: 4
+Normalization: 3NF
+
+===================================================================================
