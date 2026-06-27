@@ -56,7 +56,7 @@ def validate_email(email: Any) -> bool:
 
     email = email.strip().lower()
 
-    pattern = r'.*@emailprovider\.(com|net)$'
+    pattern = r'^[^@]+@[^@]+\.(com|net)$'
     return bool(re.match(pattern, email))
 
 

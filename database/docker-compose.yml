@@ -22,7 +22,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # Optional: pgAdmin for database management UI
+  # pgAdmin for database management UI
   pgadmin:
     image: dpage/pgadmin4:latest
     container_name: ecommerce_pgadmin
