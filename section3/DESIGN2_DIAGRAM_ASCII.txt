@@ -1,0 +1,415 @@
+================================================================================
+DESIGN 2: AWS CLOUD ARCHITECTURE FOR IMAGE PROCESSING PIPELINE
+System Architecture Diagram (ASCII Format)
+================================================================================
+
+OVERVIEW:
+This architecture supports image processing from two ingestion sources (Web API
+and Kafka stream) with 7-day retention, automated processing, and BI analytics.
+
+Scale: Small (100s-1000s images/day)
+Cloud Provider: AWS
+Approach: Serverless-first for cost efficiency
+
+
+================================================================================
+END-TO-END ARCHITECTURE DIAGRAM
+================================================================================
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                           INGESTION SOURCES                                 │
+└─────────────────────────────────────────────────────────────────────────────┘
+           │                                           │
+           │                                           │
+    ┌──────▼──────┐                             ┌─────▼─────┐
+    │   USERS     │                             │  COMPANY  │
+    │             │                             │ ENGINEERS │
+    │  Upload     │                             │           │
+    │  Images     │                             │  Manage   │
+    │  via API    │                             │  Kafka    │
+    └──────┬──────┘                             └─────┬─────┘
+           │                                           │
+           │ HTTPS                                     │ TLS
+           │ (TLS 1.2+)                                │
+           │                                           │
+┌──────────▼───────────────────────────────────────────▼──────────────────────┐
+│                              AWS CLOUD                                       │
+│                                                                              │
+│  ┌───────────────────────────┐       ┌──────────────────────────────────┐  │
+│  │   INGESTION LAYER         │       │   KAFKA STREAMING                │  │
+│  │   (PUBLIC)                │       │   (PRIVATE VPC)                  │  │
+│  ├───────────────────────────┤       ├──────────────────────────────────┤  │
+│  │                           │       │                                  │  │
+│  │  ┌─────────────────────┐ │       │  ┌───────────────────────────┐  │  │
+│  │  │   API Gateway       │ │       │  │   Amazon MSK (Kafka)      │  │  │
+│  │  │   (REST API)        │ │       │  │   - Managed Kafka Cluster │  │  │
+│  │  │   - HTTPS Only      │ │       │  │   - 2 Brokers (m5.large)  │  │  │
+│  │  │   - WAF Protection  │ │       │  │   - Private Subnets       │  │  │
+│  │  │   - Auth/API Keys   │ │       │  │   - TLS Encryption        │  │  │
+│  │  └──────────┬──────────┘ │       │  │   - Auto-scaling Storage  │  │  │
+│  │             │              │       │  └────────────┬──────────────┘  │  │
+│  │             │ Invoke       │       │               │ Poll Events     │  │
+│  │             ▼              │       │               ▼                 │  │
+│  │  ┌─────────────────────┐ │       │  ┌───────────────────────────┐  │  │
+│  │  │ Lambda: Upload      │ │       │  │ Lambda: Kafka Consumer    │  │  │
+│  │  │ Handler             │ │       │  │ - Polls MSK topic         │  │  │
+│  │  │ - Validate image    │ │       │  │ - Batch processing        │  │  │
+│  │  │ - Generate UUID     │ │       │  │ - Error handling          │  │  │
+│  │  │ - Write to S3       │ │       │  └────────────┬──────────────┘  │  │
+│  │  └──────────┬──────────┘ │       │                │                 │  │
+│  └─────────────┼─────────────┘       └────────────────┼─────────────────┘  │
+│                │                                       │                    │
+│                │ PUT Object                            │ PUT Object         │
+│                │ (HTTPS)                               │ (VPC Endpoint)     │
+│                ▼                                       ▼                    │
+│  ┌─────────────────────────────────────────────────────────────────────┐  │
+│  │                      STORAGE LAYER (ENCRYPTED)                      │  │
+│  ├─────────────────────────────────────────────────────────────────────┤  │
+│  │                                                                     │  │
+│  │  ┌─────────────────────────────────────────────────────────────┐  │  │
+│  │  │   Amazon S3: images-raw/                                    │  │  │
+│  │  │   - Original uploaded images                                │  │  │
+│  │  │   - SSE-KMS encryption (at rest)                            │  │  │
+│  │  │   - Versioning enabled                                      │  │  │
+│  │  │   - Lifecycle Policy: DELETE after 7 days                   │  │  │
+│  │  │   - Bucket Policy: Deny unencrypted uploads                 │  │  │
+│  │  └────────────────────────┬────────────────────────────────────┘  │  │
+│  │                           │                                        │  │
+│  │                           │ S3 Event Notification (ObjectCreated) │  │
+│  │                           │                                        │  │
+│  │                           ▼                                        │  │
+│  │  ┌─────────────────────────────────────────────────────────────┐  │  │
+│  │  │   Amazon SQS: image-processing-queue                        │  │  │
+│  │  │   - Decouples S3 events from Lambda                         │  │  │
+│  │  │   - Visibility timeout: 15 min (matches Lambda timeout)     │  │  │
+│  │  │   - Dead Letter Queue (DLQ) for failed processing           │  │  │
+│  │  └────────────────────────┬────────────────────────────────────┘  │  │
+│  │                           │                                        │  │
+│  │                           │ Poll Messages                          │  │
+│  │                           │                                        │  │
+│  └───────────────────────────┼────────────────────────────────────────┘  │
+│                               │                                           │
+│  ┌────────────────────────────▼───────────────────────────────────────┐  │
+│  │                    PROCESSING LAYER                                │  │
+│  ├────────────────────────────────────────────────────────────────────┤  │
+│  │                                                                    │  │
+│  │  ┌──────────────────────────────────────────────────────────────┐ │  │
+│  │  │   AWS Lambda: Image Processor                                │ │  │
+│  │  │   - Container image from ECR                                 │ │  │
+│  │  │   - Memory: 1024 MB                                          │ │  │
+│  │  │   - Timeout: 15 minutes                                      │ │  │
+│  │  │   - ARM64 Graviton2 (cost optimized)                        │ │  │
+│  │  │   - Concurrency: Auto-scale to 1000                          │ │  │
+│  │  │   - VPC: Private subnet (for S3/DynamoDB endpoints)          │ │  │
+│  │  │                                                              │ │  │
+│  │  │   PROCESSING STEPS:                                          │ │  │
+│  │  │   1. Download image from S3 raw                              │ │  │
+│  │  │   2. Transform (resize, crop, format conversion)             │ │  │
+│  │  │   3. Upload to S3 processed                                  │ │  │
+│  │  │   4. Write metadata to DynamoDB                              │ │  │
+│  │  │   5. Delete SQS message (success)                            │ │  │
+│  │  │   6. OR send to DLQ (failure after retries)                  │ │  │
+│  │  └───────────────┬───────────────────────┬──────────────────────┘ │  │
+│  │                  │                       │                        │  │
+│  └──────────────────┼───────────────────────┼────────────────────────┘  │
+│                     │ PUT                   │ PUT                       │
+│                     │                       │                           │
+│  ┌──────────────────▼───────────┐  ┌───────▼────────────────────────┐  │
+│  │  S3: images-processed/       │  │  DynamoDB: ImageMetadata       │  │
+│  │  - Transformed images        │  │  - Partition Key: image_id     │  │
+│  │  - SSE-KMS encryption        │  │  - Sort Key: upload_timestamp  │  │
+│  │  - Lifecycle: DELETE 7 days  │  │  - TTL: upload_time + 7 days   │  │
+│  │  - Same retention as raw/    │  │  - On-demand billing mode      │  │
+│  └──────────────────┬───────────┘  │  - Point-in-time recovery      │  │
+│                     │                │  - Fields:                     │  │
+│                     │                │    * image_id (PK)             │  │
+│                     │                │    * upload_timestamp          │  │
+│                     │                │    * source (api/kafka)        │  │
+│                     │                │    * status (completed/failed) │  │
+│                     │                │    * file_size                 │  │
+│                     │                │    * dimensions                │  │
+│                     │                │    * s3_raw_key                │  │
+│                     │                │    * s3_processed_key          │  │
+│                     │                │    * ttl (auto-delete field)   │  │
+│                     │                └────────────────────────────────┘  │
+│                     │                                                     │
+│  ┌──────────────────▼──────────────────────────────────────────────────┐  │
+│  │                      ANALYTICS LAYER                                │  │
+│  ├─────────────────────────────────────────────────────────────────────┤  │
+│  │                                                                     │  │
+│  │  ┌───────────────────────────────────────────────────────────────┐ │  │
+│  │  │   AWS Glue                                                    │ │  │
+│  │  │   - Glue Crawler: Auto-discover schema from S3 & DynamoDB    │ │  │
+│  │  │   - Glue Data Catalog: Central metadata repository           │ │  │
+│  │  │   - Partitioning by date for query optimization              │ │  │
+│  │  │   - Runs nightly to update catalog                           │ │  │
+│  │  └────────────────────────┬──────────────────────────────────────┘ │  │
+│  │                           │ Catalog Metadata                       │  │
+│  │                           ▼                                        │  │
+│  │  ┌───────────────────────────────────────────────────────────────┐ │  │
+│  │  │   Amazon Athena                                               │ │  │
+│  │  │   - Serverless SQL query engine                               │ │  │
+│  │  │   - Query S3 data directly (no ETL)                           │ │  │
+│  │  │   - Pay per query (per TB scanned)                            │ │  │
+│  │  │   - Partitioned queries for cost optimization                 │ │  │
+│  │  │   - Query results stored in S3 (7-day retention)              │ │  │
+│  │  └────────────────────────┬──────────────────────────────────────┘ │  │
+│  │                           │ SQL Queries                            │  │
+│  │                           ▼                                        │  │
+│  │  ┌───────────────────────────────────────────────────────────────┐ │  │
+│  │  │   Amazon QuickSight                                           │ │  │
+│  │  │   - Business Intelligence dashboards                          │ │  │
+│  │  │   - Connect to Athena data source                             │ │  │
+│  │  │   - SPICE in-memory engine for fast queries                   │ │  │
+│  │  │   - Role-based access for analysts                            │ │  │
+│  │  │   - Visualizations: Upload trends, processing metrics         │ │  │
+│  │  └───────────────────────────────────────────────────────────────┘ │  │
+│  │                                                                     │  │
+│  └─────────────────────────────────────────────────────────────────────┘  │
+│                                                                              │
+│  ┌─────────────────────────────────────────────────────────────────────┐  │
+│  │               SECURITY & MONITORING LAYER                           │  │
+│  ├─────────────────────────────────────────────────────────────────────┤  │
+│  │                                                                     │  │
+│  │  ┌──────────────┐  ┌──────────────┐  ┌──────────────────────────┐ │  │
+│  │  │   AWS KMS    │  │  AWS Secrets │  │   AWS IAM                │ │  │
+│  │  │              │  │  Manager     │  │   - Roles per service    │ │  │
+│  │  │  Customer    │  │              │  │   - Least privilege      │ │  │
+│  │  │  Managed     │  │  Kafka creds │  │   - MFA enforcement      │ │  │
+│  │  │  Keys for    │  │  API keys    │  │   - SSO integration      │ │  │
+│  │  │  S3/DDB/MSK  │  │  DB passwords│  │   - Resource tagging     │ │  │
+│  │  └──────────────┘  └──────────────┘  └──────────────────────────┘ │  │
+│  │                                                                     │  │
+│  │  ┌──────────────┐  ┌──────────────┐  ┌──────────────────────────┐ │  │
+│  │  │ CloudWatch   │  │ CloudTrail   │  │  AWS Config              │ │  │
+│  │  │              │  │              │  │                          │ │  │
+│  │  │ - Metrics    │  │ - Audit logs │  │  - Compliance rules      │ │  │
+│  │  │ - Dashboards │  │ - API calls  │  │  - Resource inventory    │ │  │
+│  │  │ - Alarms     │  │ - Security   │  │  - Change tracking       │ │  │
+│  │  │ - Logs (7d)  │  │   monitoring │  │  - Automated remediation │ │  │
+│  │  └──────────────┘  └──────────────┘  └──────────────────────────┘ │  │
+│  │                                                                     │  │
+│  │  ┌──────────────────────────────────────────────────────────────┐ │  │
+│  │  │   AWS X-Ray: Distributed Tracing                             │ │  │
+│  │  │   - End-to-end request tracing                               │ │  │
+│  │  │   - Performance bottleneck identification                    │ │  │
+│  │  │   - Service map visualization                                │ │  │
+│  │  └──────────────────────────────────────────────────────────────┘ │  │
+│  │                                                                     │  │
+│  └─────────────────────────────────────────────────────────────────────┘  │
+│                                                                              │
+│  ┌─────────────────────────────────────────────────────────────────────┐  │
+│  │                  INFRASTRUCTURE MANAGEMENT                          │  │
+│  ├─────────────────────────────────────────────────────────────────────┤  │
+│  │                                                                     │  │
+│  │  ┌────────────────────────────────────────────────────────────────┐│  │
+│  │  │  Infrastructure as Code (IaC)                                  ││  │
+│  │  │  - Terraform or AWS CDK                                        ││  │
+│  │  │  - Version controlled in Git                                   ││  │
+│  │  │  - Separate stacks: dev/staging/prod                           ││  │
+│  │  └────────────────────────────────────────────────────────────────┘│  │
+│  │                                                                     │  │
+│  │  ┌────────────────────────────────────────────────────────────────┐│  │
+│  │  │  CI/CD Pipeline                                                ││  │
+│  │  │  - GitHub Actions / AWS CodePipeline                           ││  │
+│  │  │  - Build Lambda Docker → ECR → Deploy                          ││  │
+│  │  │  - Automated tests before production                           ││  │
+│  │  └────────────────────────────────────────────────────────────────┘│  │
+│  │                                                                     │  │
+│  └─────────────────────────────────────────────────────────────────────┘  │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+
+================================================================================
+DATA FLOW PATHS
+================================================================================
+
+PATH 1: WEB API UPLOAD FLOW
+────────────────────────────
+User → API Gateway (HTTPS) → Lambda Upload Handler → S3 Raw → SQS Queue
+→ Lambda Processor → S3 Processed + DynamoDB Metadata
+
+PATH 2: KAFKA STREAM FLOW
+──────────────────────────
+Engineers → Kafka Producer (TLS) → Amazon MSK → Lambda Kafka Consumer
+→ S3 Raw → SQS Queue → Lambda Processor → S3 Processed + DynamoDB Metadata
+
+PATH 3: ANALYTICS QUERY FLOW
+─────────────────────────────
+Analysts → QuickSight → Athena (SQL) → Glue Catalog → Query S3 + DynamoDB
+→ Results to QuickSight Dashboard
+
+PATH 4: 7-DAY AUTO-PURGE FLOW
+──────────────────────────────
+S3 Lifecycle Policy → Delete objects older than 7 days from S3 Raw & Processed
+DynamoDB TTL → Automatically delete records where ttl < current_timestamp
+
+
+================================================================================
+NETWORK ARCHITECTURE
+================================================================================
+
+┌─────────────────────────────────────────────────────────────────────────┐
+│  AWS VPC (10.0.0.0/16)                                                  │
+│                                                                         │
+│  ┌─────────────────────────────────────────────────────────────────┐  │
+│  │  PUBLIC SUBNETS (10.0.1.0/24, 10.0.2.0/24)                      │  │
+│  │  - API Gateway (regional endpoint)                              │  │
+│  │  - NAT Gateways                                                 │  │
+│  └─────────────────────────────────────────────────────────────────┘  │
+│                                                                         │
+│  ┌─────────────────────────────────────────────────────────────────┐  │
+│  │  PRIVATE SUBNETS (10.0.10.0/24, 10.0.11.0/24)                   │  │
+│  │  - Amazon MSK (Kafka brokers)                                   │  │
+│  │  - Lambda functions (in VPC)                                    │  │
+│  │  - VPC Endpoints: S3, DynamoDB, Secrets Manager, CloudWatch     │  │
+│  └─────────────────────────────────────────────────────────────────┘  │
+│                                                                         │
+│  Security Groups:                                                       │
+│  - MSK SG: Allow 9092 (TLS) from Lambda SG only                        │
+│  - Lambda SG: Allow HTTPS (443) to VPC endpoints                       │
+│  - VPC Endpoint SG: Allow 443 from Lambda SG                           │
+│                                                                         │
+└─────────────────────────────────────────────────────────────────────────┘
+
+
+================================================================================
+ENCRYPTION & SECURITY MODEL
+================================================================================
+
+DATA AT REST:
+─────────────
+✓ S3 buckets: SSE-KMS (AWS KMS customer-managed keys)
+✓ DynamoDB: Encryption at rest enabled (KMS)
+✓ MSK: Encryption at rest for Kafka logs (KMS)
+✓ CloudWatch Logs: Encrypted with KMS
+✓ EBS volumes (Lambda ephemeral): Encrypted by default
+
+DATA IN TRANSIT:
+────────────────
+✓ API Gateway: HTTPS only, TLS 1.2+ enforced
+✓ MSK: TLS encryption for producer/consumer
+✓ S3: HTTPS for all uploads/downloads
+✓ DynamoDB: HTTPS API calls
+✓ VPC Endpoints: Private connection (no internet)
+
+ACCESS CONTROL:
+───────────────
+✓ IAM Roles: Lambda execution role, MSK admin role, Analyst read-only role
+✓ S3 Bucket Policies: Deny unencrypted uploads, require AWS:SecureTransport
+✓ KMS Key Policies: Grant least privilege access per service
+✓ API Gateway: API keys, OAuth 2.0, or Cognito authentication
+✓ MSK: SASL/SCRAM authentication for Kafka clients
+✓ MFA: Enforced for console access
+
+
+================================================================================
+COST OPTIMIZATION FEATURES
+================================================================================
+
+1. Serverless-first architecture (no idle compute costs)
+2. Lambda ARM64 Graviton2 (20% cheaper than x86)
+3. S3 Lifecycle policies (auto-delete after 7 days = zero long-term storage)
+4. DynamoDB on-demand billing (pay per request, no over-provisioning)
+5. Athena pay-per-query (no data warehouse maintenance)
+6. CloudWatch log retention: 7 days (matches data retention)
+7. MSK Reserved Instances (optional, for 50% savings if predictable load)
+8. S3 Intelligent-Tiering (optional, for unpredictable access patterns)
+
+
+================================================================================
+HIGH AVAILABILITY & FAULT TOLERANCE
+================================================================================
+
+✓ Multi-AZ deployment for MSK (2+ brokers across AZs)
+✓ S3: 99.999999999% durability (11 nines), replicated across AZs
+✓ DynamoDB: Automatically replicated across 3 AZs
+✓ Lambda: Regional service, automatically multi-AZ
+✓ SQS: Redundant storage across multiple AZs
+✓ Dead Letter Queue: Capture failed processing for manual retry
+✓ S3 Versioning: Protect against accidental deletes
+✓ DynamoDB Point-in-time Recovery: Restore to any point in last 35 days
+
+
+================================================================================
+DISASTER RECOVERY STRATEGY
+================================================================================
+
+RTO (Recovery Time Objective): < 4 hours
+RPO (Recovery Point Objective): < 1 hour
+
+BACKUP STRATEGY:
+────────────────
+- S3: Cross-region replication (optional, for critical images)
+- DynamoDB: On-demand backups + continuous backups (PITR)
+- Infrastructure: Terraform/CDK code in Git (rebuild in <1 hour)
+- Lambda code: Versioned in ECR, tagged by Git commit
+
+RECOVERY STEPS:
+───────────────
+1. Deploy IaC to secondary region (if multi-region)
+2. Restore DynamoDB from backup
+3. Sync S3 from cross-region replica
+4. Update DNS/API Gateway to point to DR region
+5. Resume Kafka stream to new MSK cluster
+
+
+================================================================================
+MONITORING & ALERTING
+================================================================================
+
+KEY METRICS:
+────────────
+- Lambda: Invocations, Errors, Duration, Throttles, DLQ message count
+- S3: Total object count, bucket size, request count
+- DynamoDB: Read/write capacity consumed, throttled requests
+- MSK: CPU utilization, disk usage, under-replicated partitions
+- SQS: Messages in queue, age of oldest message, DLQ depth
+
+ALARMS:
+───────
+- Lambda error rate > 1% for 5 minutes → SNS alert
+- DLQ message count > 10 → SNS alert (indicates processing failures)
+- MSK broker disk > 80% → SNS alert + auto-scale storage
+- API Gateway 5xx errors > 10/min → SNS alert
+- S3 bucket policy change → CloudTrail + Config rule → SNS alert
+
+DASHBOARDS:
+───────────
+- Real-time processing: Lambda invocations, success/failure rates
+- Storage metrics: S3 object count, DynamoDB item count (should decrease toward 0 at 7 days)
+- Cost dashboard: Daily spend by service
+- Kafka metrics: Lag, throughput, consumer offset
+
+
+================================================================================
+COMPLIANCE & GOVERNANCE
+================================================================================
+
+✓ 7-day retention enforced via S3 Lifecycle + DynamoDB TTL (automated)
+✓ CloudTrail logs all API calls for audit (90-day retention)
+✓ AWS Config tracks resource changes and compliance
+✓ KMS key rotation enabled (annual automatic rotation)
+✓ S3 bucket logging enabled (access logs for forensics)
+✓ IAM password policy: 90-day rotation, complexity requirements
+✓ Resource tagging: Environment, Owner, CostCenter, DataClassification
+
+
+================================================================================
+ASSUMPTIONS DOCUMENTED
+================================================================================
+
+1. Image size: Average 2-5MB per image (fits in Lambda constraints)
+2. Processing time: <30 seconds per image (well under 15-min Lambda timeout)
+3. Volume: 1000 images/day (peak 2000/day for scaling headroom)
+4. Kafka structure: Single topic with JSON metadata payload
+5. Region: Single AWS region deployment (us-east-1 or customer preference)
+6. Auth: API Gateway authentication handled externally (OAuth/API keys)
+7. Network: Engineers have VPN/Direct Connect for MSK management
+8. Existing code: Python/Node.js/Go, containerizable for Lambda
+9. BI users: 5-20 analysts, <100 queries/day
+10. Compliance: GDPR-compliant via 7-day auto-deletion
+
+
+================================================================================

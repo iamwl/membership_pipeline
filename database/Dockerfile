@@ -13,6 +13,9 @@ RUN mkdir -p /docker-entrypoint-initdb.d
 COPY sql/01_create_tables.sql /docker-entrypoint-initdb.d/
 COPY sql/02_load_reference_data.sql /docker-entrypoint-initdb.d/
 COPY sql/03_load_members.sql /docker-entrypoint-initdb.d/
+COPY sql/04_create_roles.sql /docker-entrypoint-initdb.d/
+COPY sql/05_create_users.sql /docker-entrypoint-initdb.d/
+COPY sql/06_test_permissions.sql /docker-entrypoint-initdb.d/
 
 # Expose PostgreSQL port
 EXPOSE 5432

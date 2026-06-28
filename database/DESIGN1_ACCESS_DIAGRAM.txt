@@ -1,0 +1,204 @@
+================================================================================
+DESIGN 1: ROLE-BASED ACCESS CONTROL - VISUAL DIAGRAM
+================================================================================
+
+DATABASE STRUCTURE:
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                           ECOMMERCE_DB DATABASE                             │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                             │
+│  ┌──────────┐  ┌──────────────┐  ┌────────┐  ┌──────────────┐            │
+│  │ members  │  │manufacturers │  │ items  │  │transactions  │            │
+│  ├──────────┤  ├──────────────┤  ├────────┤  ├──────────────┤            │
+│  │ id       │  │ id           │  │ id     │  │ id           │            │
+│  │ name     │  │ name         │  │ name   │  │ member_id ───┼──┐         │
+│  │ email    │  │ created_at   │  │ mfr_id─┼──┤ date         │  │         │
+│  │ mobile   │  └──────────────┘  │ cost   │  │ amount       │  │         │
+│  │ dob      │         │           │ weight │  │ **status**   │  │         │
+│  └──────────┘         └───────────┤ active │  │ **weight**   │  │         │
+│                                   └────────┘  └──────────────┘  │         │
+│                                       │              │           │         │
+│                                       │              │           │         │
+│                          ┌────────────┴──────────────┴───────────┘         │
+│                          │                                                 │
+│                   ┌──────▼──────────────┐                                  │
+│                   │ transaction_items   │                                  │
+│                   ├─────────────────────┤                                  │
+│                   │ id                  │                                  │
+│                   │ transaction_id      │                                  │
+│                   │ item_id             │                                  │
+│                   │ quantity            │                                  │
+│                   │ unit_price          │                                  │
+│                   │ **total_weight_kg** │                                  │
+│                   └─────────────────────┘                                  │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+
+TEAM ACCESS LEVELS:
+================================================================================
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ LOGISTICS TEAM                                                              │
+│ User: logistics_user                                                        │
+│ Role: logistics_role                                                        │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                             │
+│  NEEDS: Get weight of items + Update transaction completion status         │
+│                                                                             │
+│  PERMISSIONS:                                                               │
+│  ✓ SELECT: members (customer info)                                         │
+│  ✓ SELECT: items (product info including weight_kg)                        │
+│  ✓ SELECT: transactions (order info including total_weight_kg)             │
+│  ✓ SELECT: transaction_items (line items with total_weight_kg)             │
+│  ✓ UPDATE: transactions.status ONLY (mark as completed)                    │
+│  ✗ UPDATE: Cannot modify amounts, weights, or customer data                │
+│  ✗ DELETE: No deletion rights                                              │
+│                                                                             │
+│  EXAMPLE QUERIES:                                                           │
+│   • SELECT transaction_id, total_weight_kg FROM transactions;              │
+│   • UPDATE transactions SET status='completed' WHERE transaction_id=123;   │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ ANALYTICS TEAM                                                              │
+│ User: analytics_user                                                        │
+│ Role: analytics_role                                                        │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                             │
+│  NEEDS: Perform analysis on sales and membership (READ-ONLY)               │
+│                                                                             │
+│  PERMISSIONS:                                                               │
+│  ✓ SELECT: ALL TABLES (full read access)                                   │
+│    - members (membership analysis)                                          │
+│    - manufacturers (brand analysis)                                         │
+│    - items (product analysis)                                               │
+│    - transactions (sales analysis)                                          │
+│    - transaction_items (line item analysis)                                 │
+│  ✗ INSERT: Cannot add data                                                 │
+│  ✗ UPDATE: Cannot modify data                                              │
+│  ✗ DELETE: Cannot delete data                                              │
+│                                                                             │
+│  EXAMPLE QUERIES:                                                           │
+│   • SELECT COUNT(*) FROM members;                                           │
+│   • SELECT SUM(total_amount) FROM transactions WHERE status='completed';   │
+│   • SELECT m.first_name, SUM(t.total_amount) FROM members m                │
+│     JOIN transactions t ON m.membership_id = t.membership_id               │
+│     GROUP BY m.membership_id;                                               │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ SALES TEAM                                                                  │
+│ User: sales_user                                                            │
+│ Role: sales_role                                                            │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                             │
+│  NEEDS: Add new items + Remove old items from product catalog              │
+│                                                                             │
+│  PERMISSIONS:                                                               │
+│  ✓ SELECT: ALL TABLES (view relationships)                                 │
+│  ✓ INSERT: items, manufacturers (add new products/brands)                  │
+│  ✓ UPDATE: items (modify product details, soft delete via is_active=false) │
+│  ✓ DELETE: items (hard delete if needed)                                   │
+│  ✓ SEQUENCE: Access to item_id_seq, manufacturer_id_seq for auto-increment │
+│  ✗ UPDATE: Cannot modify members, transactions, transaction_items          │
+│  ✗ DELETE: Cannot delete from other tables                                 │
+│                                                                             │
+│  EXAMPLE QUERIES:                                                           │
+│   • INSERT INTO items (item_name, manufacturer_id, cost, weight_kg)        │
+│     VALUES ('New Product', 1, 29.99, 0.5);                                 │
+│   • UPDATE items SET is_active=false WHERE item_id=123; (soft delete)      │
+│   • DELETE FROM items WHERE item_id=123; (hard delete)                     │
+│   • INSERT INTO manufacturers (manufacturer_name) VALUES ('New Brand');    │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+
+PERMISSION MATRIX:
+================================================================================
+
+┌────────────────────┬────────────┬────────────┬────────────┬────────────┐
+│ Table              │ Logistics  │ Analytics  │ Sales      │ Admin      │
+├────────────────────┼────────────┼────────────┼────────────┼────────────┤
+│ members            │ SELECT     │ SELECT     │ -          │ ALL        │
+│ manufacturers      │ -          │ SELECT     │ SELECT+IU  │ ALL        │
+│ items              │ SELECT     │ SELECT     │ SELECT+IUD │ ALL        │
+│ transactions       │ SELECT+U*  │ SELECT     │ SELECT     │ ALL        │
+│ transaction_items  │ SELECT     │ SELECT     │ SELECT     │ ALL        │
+└────────────────────┴────────────┴────────────┴────────────┴────────────┘
+
+Legend:
+  SELECT = Read access
+  INSERT (I) = Can add new rows
+  UPDATE (U) = Can modify existing rows
+  DELETE (D) = Can remove rows
+  U* = Column-level update (status only)
+  ALL = Full CRUD access
+
+
+SECURITY PRINCIPLES APPLIED:
+================================================================================
+
+1. PRINCIPLE OF LEAST PRIVILEGE
+   Each role has ONLY the minimum permissions needed for their job function
+
+2. COLUMN-LEVEL GRANTS
+   Logistics can update transactions.status but NOT total_amount or other fields
+
+3. SEPARATION OF DUTIES
+   No single role can:
+   - Modify both product catalog AND transaction history
+   - Read customer data AND control product inventory
+
+4. SOFT DELETE PATTERN
+   items.is_active flag allows "deletion" while preserving transaction history
+
+5. NO SUPERUSER RIGHTS
+   All roles have: NOSUPERUSER NOCREATEDB NOCREATEROLE
+
+6. DEFENSE IN DEPTH
+   Database-level permissions complement application-level security
+
+
+TESTING SUMMARY:
+================================================================================
+
+Run automated tests with:
+  docker-compose exec postgres psql -U user -d ecommerce_db \
+    -f /docker-entrypoint-initdb.d/06_test_permissions.sql
+
+Expected results:
+  ✓ Logistics: Can read weight data, update transaction status
+  ✗ Logistics: Cannot update amounts or delete records
+
+  ✓ Analytics: Can read all tables for analysis
+  ✗ Analytics: Cannot insert, update, or delete any data
+
+  ✓ Sales: Can add/update/delete items and manufacturers
+  ✗ Sales: Cannot modify members or transactions
+
+
+CONNECTION STRINGS:
+================================================================================
+
+Logistics:  postgresql://logistics_user:logistics_pass_2026@localhost:5432/ecommerce_db
+Analytics:  postgresql://analytics_user:analytics_pass_2026@localhost:5432/ecommerce_db
+Sales:      postgresql://sales_user:sales_pass_2026@localhost:5432/ecommerce_db
+
+Note: Use environment variables for passwords in production!
+
+
+FILES CREATED:
+================================================================================
+
+database/sql/04_create_roles.sql      - Creates 3 roles with permissions
+database/sql/05_create_users.sql      - Creates 3 users, one per role
+database/sql/06_test_permissions.sql  - Automated permission testing script
+database/dockerfile                   - Updated to copy new SQL files
+database/DESIGN1_RBAC_STRATEGY.md     - Comprehensive documentation
+
+================================================================================
